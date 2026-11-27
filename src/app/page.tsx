@@ -4,6 +4,7 @@ import { HomeBanners } from "@/components/home/banners";
 import { HomeCategories } from "@/components/home/categories";
 import { HomeBestsellers } from "@/components/home/bestsellers";
 import { HomeNewsletter } from "@/components/home/newsletter";
+import { CooperationFab } from "@/components/home/cooperation-fab";
 import {
   fetchBanners,
   fetchCategories,
@@ -49,6 +50,7 @@ export default async function HomePage() {
         <HomeNewsletter />
       </main>
       <Footer />
+      <CooperationFab />
     </>
   );
 }
