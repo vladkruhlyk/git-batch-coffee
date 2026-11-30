@@ -84,6 +84,8 @@ export function Header({ overlay = false }: HeaderProps) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileCatalogOpen, setMobileCatalogOpen] = useState(false);
+  // Which catalog sub-lists (e.g. Кава в зернах → Еспресо/Фільтр) are open.
+  const [openCat, setOpenCat] = useState<Record<string, boolean>>({});
 
   useMotionValueEvent(scrollY, "change", (latest) => {
     setIsScrolled(latest > 40);
@@ -250,40 +252,84 @@ export function Header({ overlay = false }: HeaderProps) {
                       className="overflow-hidden"
                     >
                       <div className="flex flex-col gap-1 pb-3 pl-1">
-                        {CATALOG_CATEGORIES.map((c) => (
-                          <div key={c.href}>
-                            <Link
-                              href={c.href}
-                              onClick={() => setMobileOpen(false)}
-                              className="flex items-center gap-4 py-2.5 hover:opacity-60 transition-opacity"
-                            >
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={c.icon}
-                                alt=""
-                                aria-hidden
-                                className="h-7 w-7"
-                              />
-                              <span className="font-display text-2xl">
-                                {c.label}
-                              </span>
-                            </Link>
-                            {c.children && (
-                              <div className="flex flex-col pl-11 pb-1">
-                                {c.children.map((ch) => (
-                                  <Link
-                                    key={ch.href}
-                                    href={ch.href}
-                                    onClick={() => setMobileOpen(false)}
-                                    className="py-1.5 text-lg text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors"
+                        {CATALOG_CATEGORIES.map((c) => {
+                          const subOpen = !!openCat[c.href];
+                          return (
+                            <div key={c.href}>
+                              {/* Row: the category links to its filter; when it
+                                  has sub-items a chevron toggles them. */}
+                              <div className="flex items-center justify-between gap-2">
+                                <Link
+                                  href={c.href}
+                                  onClick={() => setMobileOpen(false)}
+                                  className="flex items-center gap-4 py-2.5 hover:opacity-60 transition-opacity"
+                                >
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={c.icon}
+                                    alt=""
+                                    aria-hidden
+                                    className="h-7 w-7"
+                                  />
+                                  <span className="font-display text-2xl">
+                                    {c.label}
+                                  </span>
+                                </Link>
+                                {c.children && (
+                                  <button
+                                    type="button"
+                                    aria-expanded={subOpen}
+                                    aria-label={`Підкатегорії: ${c.label}`}
+                                    onClick={() =>
+                                      setOpenCat((o) => ({
+                                        ...o,
+                                        [c.href]: !o[c.href],
+                                      }))
+                                    }
+                                    className="shrink-0 p-2 -mr-2 hover:opacity-60 transition-opacity"
                                   >
-                                    — {ch.label}
-                                  </Link>
-                                ))}
+                                    <ChevronDown
+                                      className={cn(
+                                        "w-6 h-6 transition-transform duration-300",
+                                        subOpen && "rotate-180",
+                                      )}
+                                      strokeWidth={1.6}
+                                    />
+                                  </button>
+                                )}
                               </div>
-                            )}
-                          </div>
-                        ))}
+                              {c.children && (
+                                <AnimatePresence initial={false}>
+                                  {subOpen && (
+                                    <motion.div
+                                      initial={{ height: 0, opacity: 0 }}
+                                      animate={{ height: "auto", opacity: 1 }}
+                                      exit={{ height: 0, opacity: 0 }}
+                                      transition={{
+                                        duration: 0.3,
+                                        ease: EASING.smooth,
+                                      }}
+                                      className="overflow-hidden"
+                                    >
+                                      <div className="flex flex-col pl-11 pb-1">
+                                        {c.children.map((ch) => (
+                                          <Link
+                                            key={ch.href}
+                                            href={ch.href}
+                                            onClick={() => setMobileOpen(false)}
+                                            className="py-1.5 text-lg text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors"
+                                          >
+                                            — {ch.label}
+                                          </Link>
+                                        ))}
+                                      </div>
+                                    </motion.div>
+                                  )}
+                                </AnimatePresence>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     </motion.div>
                   )}
