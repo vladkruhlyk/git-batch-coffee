@@ -401,7 +401,10 @@ export async function POST(req: NextRequest) {
           phone: body.recipientPhone.trim(),
           email: body.recipientEmail ?? "",
           items: body.items
-            .map((i) => `${i.productName} ${i.weightLabel} ×${i.quantity}`)
+            .map(
+              (i) =>
+                `${i.productName} ${i.weightLabel}${i.grind ? `, ${i.grind}` : ""} ×${i.quantity}`,
+            )
             .join("; "),
           total,
           payment: paymentLabel("cod"),

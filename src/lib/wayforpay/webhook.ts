@@ -35,11 +35,14 @@ async function pushPaidOrderToWebhook(
 
     const { data: items } = await supabase
       .from("order_items")
-      .select("product_name, weight_label, quantity")
+      .select("product_name, weight_label, grind, quantity")
       .eq("order_id", orderId);
 
     const itemsStr = (items ?? [])
-      .map((i) => `${i.product_name} ${i.weight_label} ×${i.quantity}`)
+      .map(
+        (i) =>
+          `${i.product_name} ${i.weight_label}${i.grind ? `, ${i.grind}` : ""} ×${i.quantity}`,
+      )
       .join("; ");
 
     await pushOrderToWebhook({
