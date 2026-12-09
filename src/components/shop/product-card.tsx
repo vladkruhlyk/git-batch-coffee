@@ -6,7 +6,11 @@ import { ShoppingBag } from "lucide-react";
 import { useState } from "react";
 import { TasteMeters } from "./taste-meters";
 import { QuantityStepper } from "./quantity-stepper";
-import { getWholesalePerKg, WHOLESALE_MIN_KG } from "@/lib/wholesale";
+import {
+  getWholesalePerKg,
+  WHOLESALE_MIN_KG,
+  wholesaleUnitPrice,
+} from "@/lib/wholesale";
 import { formatPrice, cn } from "@/lib/utils";
 import { EASING } from "@/lib/easing";
 import { useAddToCart } from "@/lib/use-add-to-cart";
@@ -59,18 +63,21 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
   // the displayed price drops to the wholesale rate and we show a
   // success badge. Below threshold we surface a hint line so the buyer
   // knows the offer exists.
-  const wholesalePerKg = getWholesalePerKg(product);
+  const wholesalePerKg = getWholesalePerKg(product); // display only
+  const packWholesale = wholesaleUnitPrice(
+    product.category,
+    product.weights,
+    weight,
+  );
   const currentKg = (weight.grams * quantity) / 1000;
   const wholesaleEligible =
-    wholesalePerKg !== null && currentKg + cartKg >= WHOLESALE_MIN_KG;
+    packWholesale !== null && currentKg + cartKg >= WHOLESALE_MIN_KG;
   const retailTotal = weight.price * quantity;
   // Round PER UNIT then multiply — identical to getEffectiveItems in the
   // cart store. Rounding the whole total once instead diverges by a few
   // UAH for odd per-kg prices, so the card would show a different total
   // than the cart/checkout. Keep the two formulas in lockstep.
-  const wholesaleUnit = wholesaleEligible
-    ? Math.round(wholesalePerKg! * (weight.grams / 1000))
-    : null;
+  const wholesaleUnit = wholesaleEligible ? packWholesale : null;
   const wholesaleTotal = wholesaleUnit !== null ? wholesaleUnit * quantity : null;
   const displayPrice = wholesaleTotal ?? retailTotal;
   const savings = wholesaleTotal ? retailTotal - wholesaleTotal : 0;
@@ -226,11 +233,13 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
 
           {/* Wholesale state line. Two states, both compact, both
               attached to the price row so there's no floating orphan: */}
-          {wholesalePerKg && !wholesaleTotal && (
+          {packWholesale !== null && !wholesaleTotal && (
             <p className={cn("text-[10px] tracking-[0.18em] uppercase text-[var(--color-text-muted)]", hideCompact)}>
               Гурт від {WHOLESALE_MIN_KG} кг —{" "}
               <span className="text-[var(--color-text-primary)] font-medium tabular-nums">
-                {formatPrice(wholesalePerKg)}/кг
+                {wholesalePerKg !== null
+                  ? `${formatPrice(wholesalePerKg)}/кг`
+                  : `${formatPrice(packWholesale)} / ${weight.label}`}
               </span>
             </p>
           )}

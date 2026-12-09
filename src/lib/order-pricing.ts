@@ -1,5 +1,5 @@
 import { wpGet } from "@/cms/wp";
-import { WHOLESALE_DISCOUNT_PERCENT, WHOLESALE_MIN_KG } from "./wholesale";
+import { WHOLESALE_MIN_KG, wholesaleUnitPrice } from "./wholesale";
 import { withRetry } from "./retry";
 
 /**
@@ -54,6 +54,7 @@ interface RawWeight {
 }
 interface RawProduct {
   slug: string;
+  category?: string;
   weights: RawWeight[];
 }
 
@@ -88,26 +89,17 @@ export async function resolveOrderPricing(
   // schema doesn't enforce label uniqueness; duplicates are disambiguated
   // at lookup rather than silently last-one-wins.
   const bySlug = new Map<string, Map<string, RawWeight[]>>();
-  const wholesalePerKg = new Map<string, number | null>();
+  const rowBySlug = new Map<string, RawProduct>();
   for (const row of rows ?? []) {
     const labels = new Map<string, RawWeight[]>();
-    let perKg: number | null = null;
     for (const w of row.weights ?? []) {
       const key = (w.label ?? "").trim();
       const bucket = labels.get(key);
       if (bucket) bucket.push(w);
       else labels.set(key, [w]);
-      if (w.grams === 1000) {
-        if (w.wholesalePrice && w.wholesalePrice > 0) {
-          perKg = Math.round(w.wholesalePrice);
-        } else if (w.price > 0) {
-          perKg = Math.round(w.price * (1 - WHOLESALE_DISCOUNT_PERCENT / 100));
-        }
-        if (perKg !== null && perKg <= 0) perKg = null;
-      }
     }
     bySlug.set(row.slug, labels);
-    wholesalePerKg.set(row.slug, perKg);
+    rowBySlug.set(row.slug, row);
   }
 
   /** Resolve one line's catalog weight, or null. Duplicate labels are
@@ -121,6 +113,11 @@ export async function resolveOrderPricing(
     if (candidates.length === 1) return candidates[0];
     const byGrams = candidates.filter((w) => w.grams === it.weightGrams);
     return byGrams.length === 1 ? byGrams[0] : null;
+  };
+
+  const lineWholesale = (it: IncomingOrderItem, weight: RawWeight) => {
+    const row = rowBySlug.get(it.productSlug);
+    return wholesaleUnitPrice(row?.category, row?.weights, weight);
   };
 
   // Validate every line and sum the wholesale-eligible weight across the
@@ -140,7 +137,7 @@ export async function resolveOrderPricing(
     if (!Number.isInteger(it.quantity) || it.quantity < 1) {
       return fail("Некоректна кількість товару.");
     }
-    if ((wholesalePerKg.get(it.productSlug) ?? null) !== null) {
+    if (lineWholesale(it, weight) !== null) {
       eligibleGrams += weight.grams * it.quantity;
     }
   }
@@ -148,11 +145,9 @@ export async function resolveOrderPricing(
   const minGrams = WHOLESALE_MIN_KG * 1000;
   const priced: PricedOrderItem[] = items.map((it) => {
     const weight = resolveWeight(it)!;
-    const perKg = wholesalePerKg.get(it.productSlug) ?? null;
-    const wholesaleApplied = perKg !== null && eligibleGrams >= minGrams;
-    const unitPrice = wholesaleApplied
-      ? Math.round(perKg! * (weight.grams / 1000))
-      : weight.price;
+    const unit = lineWholesale(it, weight);
+    const wholesaleApplied = unit !== null && eligibleGrams >= minGrams;
+    const unitPrice = wholesaleApplied ? unit! : weight.price;
     return {
       productSlug: it.productSlug,
       weightLabel: it.weightLabel,

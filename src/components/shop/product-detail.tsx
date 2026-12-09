@@ -24,6 +24,7 @@ import {
   getWholesalePerKg,
   WHOLESALE_MIN_KG,
   WHOLESALE_DISCOUNT_PERCENT,
+  wholesaleUnitPrice,
 } from "@/lib/wholesale";
 import type { GrindOption, Product } from "@/data/products";
 
@@ -85,26 +86,34 @@ export function ProductDetail({ product }: ProductDetailProps) {
   const hasRoasts = (product.roasts?.length ?? 0) > 0;
   const retailTotal = activeWeight.price * quantity;
 
-  // Wholesale derived state — same logic as the product card. When
-  // weight × qty crosses 3kg on a kilo-pack SKU, the customer gets the
-  // wholesale per-kilo rate and the headline price drops accordingly.
-  const wholesalePerKg = getWholesalePerKg(product);
+  // Wholesale derived state — same rule as the cart: 3 kg of coffee in
+  // total (this selection + coffee already in the cart) switches every
+  // coffee pack to its wholesale price (shared wholesaleUnitPrice).
+  const wholesalePerKg = getWholesalePerKg(product); // display only
+  const wholesaleUnit = wholesaleUnitPrice(
+    product.category,
+    product.weights,
+    activeWeight,
+  );
   const currentKg = (activeWeight.grams * quantity) / 1000;
   const combinedKg = currentKg + cartKg;
   const wholesaleActive =
-    wholesalePerKg !== null && combinedKg >= WHOLESALE_MIN_KG;
-  // Round PER UNIT then multiply — identical to getEffectiveItems in the
-  // cart store (and the product card), so the PDP headline price always
-  // equals what the cart/checkout will show for the same selection.
-  const wholesaleTotal = wholesaleActive
-    ? Math.round(wholesalePerKg! * (activeWeight.grams / 1000)) * quantity
-    : null;
+    wholesaleUnit !== null && combinedKg >= WHOLESALE_MIN_KG;
+  const wholesaleTotal = wholesaleActive ? wholesaleUnit! * quantity : null;
+  // Rate shown in the hint: per kg when the coffee sells in kilo packs,
+  // otherwise per this pack.
+  const wholesaleRateLabel =
+    wholesalePerKg !== null
+      ? `${formatPrice(wholesalePerKg)}/кг`
+      : wholesaleUnit !== null
+        ? `${formatPrice(wholesaleUnit)} / ${activeWeight.label}`
+        : "";
   const totalPrice = wholesaleTotal ?? retailTotal;
   const wholesaleSavings = wholesaleTotal ? retailTotal - wholesaleTotal : 0;
   // How much more weight the user needs to add to unlock the discount.
   // Only computed when wholesale is available and not yet active.
   const kgToWholesale =
-    wholesalePerKg && !wholesaleActive
+    wholesaleUnit !== null && !wholesaleActive
       ? WHOLESALE_MIN_KG - combinedKg
       : 0;
 
@@ -459,17 +468,14 @@ export function ProductDetail({ product }: ProductDetailProps) {
                   a small progress bar showing how close the customer is.
                 - After threshold: green success card with the saving
                   amount. */}
-          {wholesalePerKg && !wholesaleActive && (
+          {wholesaleUnit !== null && !wholesaleActive && (
             <div className="mt-4 rounded-[var(--radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-secondary)] px-5 py-4">
               <div className="flex items-baseline justify-between gap-3">
                 <p className="text-[11px] tracking-[0.28em] uppercase text-[var(--color-text-muted)]">
                   Гуртова ціна від {WHOLESALE_MIN_KG} кг кави
                 </p>
                 <p className="font-display text-base font-semibold tabular-nums">
-                  {formatPrice(wholesalePerKg)}
-                  <span className="ml-1 text-xs font-medium text-[var(--color-text-muted)]">
-                    /кг
-                  </span>
+                  {wholesaleRateLabel}
                 </p>
               </div>
               <p className="mt-2 text-xs text-[var(--color-text-secondary)]">
@@ -510,7 +516,7 @@ export function ProductDetail({ product }: ProductDetailProps) {
                 <span className="font-display font-semibold tabular-nums">
                   {formatPrice(wholesaleSavings)}
                 </span>{" "}
-                · ціна {formatPrice(wholesalePerKg!)} за кілограм при{" "}
+                · ціна {wholesaleRateLabel} при{" "}
                 <span className="tabular-nums">
                   {combinedKg.toFixed(2).replace(/\.?0+$/, "")} кг
                 </span>

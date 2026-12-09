@@ -1,6 +1,6 @@
 import { fetchCatalog } from "./catalog-client";
 import type { CartItem } from "./cart-store";
-import { WHOLESALE_DISCOUNT_PERCENT } from "./wholesale";
+import { wholesaleUnitPrice } from "./wholesale";
 
 /**
  * Re-fetch live Sanity prices for each line in the cart and return the
@@ -35,6 +35,7 @@ interface RawWeight {
 
 interface ProductPriceRow {
   slug: string;
+  category?: string;
   weights?: RawWeight[];
 }
 
@@ -64,60 +65,36 @@ export async function refreshCartPrices(
     slugSet.has(p.slug),
   );
 
-  // slug → weightLabel → currentPrice; plus wholesale per-kg (derived
-  // from the 1kg variant if any). Mirrors getWholesalePerKg in
-  // lib/wholesale.ts exactly: prefer the explicit wholesalePrice the
-  // roaster set on the 1kg variant, fall back to the −15% computation
-  // only when it's absent. Guard against a 0/invalid retail price so a
-  // misconfigured Sanity doc can't yield a 0 wholesale rate (which
-  // would flow into a 0-revenue order line).
-  const priceLookup = new Map<string, Map<string, number>>();
-  const wholesaleLookup = new Map<string, number | null>();
-  for (const row of rows) {
-    const weights = new Map<string, number>();
-    let wholesalePerKg: number | null = null;
-    for (const w of row.weights ?? []) {
-      // Trim label keys — the server's order-pricing lookup trims, so the
-      // client must too, or a stray space typed in Studio makes checkout
-      // show stale prices while the server then prices it fine (or vice
-      // versa: the display works but the order is rejected).
-      weights.set((w.label ?? "").trim(), w.price);
-      if (w.grams === 1000) {
-        if (w.wholesalePrice && w.wholesalePrice > 0) {
-          wholesalePerKg = Math.round(w.wholesalePrice);
-        } else if (w.price > 0) {
-          wholesalePerKg = Math.round(
-            w.price * (1 - WHOLESALE_DISCOUNT_PERCENT / 100),
-          );
-        }
-        // else leave null — no valid rate to apply.
-        if (wholesalePerKg !== null && wholesalePerKg <= 0) {
-          wholesalePerKg = null;
-        }
-      }
-    }
-    priceLookup.set(row.slug, weights);
-    wholesaleLookup.set(row.slug, wholesalePerKg);
-  }
+  const rowBySlug = new Map(rows.map((r) => [r.slug, r]));
 
   const changed: PriceRefreshResult["changed"] = [];
   const updatedItems = items.map((item) => {
-    const rawLivePrice = priceLookup
-      .get(item.slug)
-      ?.get(item.weightLabel.trim());
+    const row = rowBySlug.get(item.slug);
+    // Trim labels — the server's order-pricing lookup trims too, so a
+    // stray space typed in the admin can't make the two disagree.
+    const variant = row?.weights?.find(
+      (w) => (w.label ?? "").trim() === item.weightLabel.trim(),
+    );
     // Treat a 0 / negative / non-finite live price as "no valid price" and
-    // keep the existing one. Without this, `0 ?? old` is 0 (nullish only
-    // catches null/undefined) — a misconfigured/zeroed Sanity price would
-    // silently make the cart line free.
+    // keep the existing one, so a misconfigured price can't make a line free.
     const livePrice =
-      typeof rawLivePrice === "number" && rawLivePrice > 0
-        ? rawLivePrice
+      variant && Number.isFinite(variant.price) && variant.price > 0
+        ? variant.price
         : null;
-    const liveWholesale = wholesaleLookup.get(item.slug) ?? null;
+    // Same rule as lib/order-pricing.ts (shared wholesaleUnitPrice).
+    const liveWholesale = variant
+      ? wholesaleUnitPrice(row?.category, row?.weights, variant)
+      : (item.wholesaleUnitPrice ?? null);
     const priceChanged = livePrice != null && livePrice !== item.unitPrice;
-    const wholesaleChanged =
-      liveWholesale !== (item.wholesalePerKg ?? null);
-    if (!priceChanged && !wholesaleChanged) return item;
+    const wholesaleChanged = liveWholesale !== (item.wholesaleUnitPrice ?? null);
+    // Pack weight drives the 3 kg wholesale threshold — keep it in sync
+    // too (e.g. a 249 g typo fixed in the admin to 250 g).
+    const liveGrams =
+      variant && Number.isFinite(variant.grams) && variant.grams > 0
+        ? variant.grams
+        : item.weightGrams;
+    const gramsChanged = liveGrams !== item.weightGrams;
+    if (!priceChanged && !wholesaleChanged && !gramsChanged) return item;
     if (priceChanged) {
       changed.push({
         id: item.id,
@@ -130,7 +107,8 @@ export async function refreshCartPrices(
     return {
       ...item,
       unitPrice: livePrice ?? item.unitPrice,
-      wholesalePerKg: liveWholesale,
+      wholesaleUnitPrice: liveWholesale,
+      weightGrams: liveGrams,
     };
   });
 
@@ -143,7 +121,7 @@ export async function refreshCartPrices(
  * cart meanwhile, blindly replacing the store with the stale snapshot
  * would undo their edits (quantity changes, removed/added lines). This
  * merge keeps the live items as the source of truth and only carries
- * over the refreshed unitPrice / wholesalePerKg.
+ * over the refreshed unitPrice / wholesaleUnitPrice.
  */
 export function mergeRefreshedPrices(
   current: CartItem[],
@@ -155,14 +133,16 @@ export function mergeRefreshedPrices(
     if (!upd) return item;
     if (
       upd.unitPrice === item.unitPrice &&
-      (upd.wholesalePerKg ?? null) === (item.wholesalePerKg ?? null)
+      upd.wholesaleUnitPrice === item.wholesaleUnitPrice &&
+      upd.weightGrams === item.weightGrams
     ) {
       return item;
     }
     return {
       ...item,
       unitPrice: upd.unitPrice,
-      wholesalePerKg: upd.wholesalePerKg,
+      wholesaleUnitPrice: upd.wholesaleUnitPrice,
+      weightGrams: upd.weightGrams,
     };
   });
 }

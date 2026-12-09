@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { useSyncExternalStore } from "react";
 import type { Product } from "@/data/products";
-import { getWholesalePerKg, WHOLESALE_MIN_KG } from "./wholesale";
+import { WHOLESALE_MIN_KG, wholesaleUnitPrice } from "./wholesale";
 import type { PromoSnapshot } from "./promo";
 
 /**
@@ -37,6 +37,10 @@ export interface CartItem {
    *  Optional for back-compat with carts persisted before this field
    *  existed; treated like null when absent. */
   wholesalePerKg?: number | null;
+  /** Wholesale price for one pack of this line, or null if it isn't
+   *  wholesale-eligible. Supersedes wholesalePerKg (kept for carts saved
+   *  before this field existed). */
+  wholesaleUnitPrice?: number | null;
   roast?: string;
   grind?: string;
   quantity: number;
@@ -126,7 +130,11 @@ export const useCart = create<CartState>()(
             weightLabel: weight.label,
             weightGrams: weight.grams,
             unitPrice: weight.price,
-            wholesalePerKg: getWholesalePerKg(product),
+            wholesaleUnitPrice: wholesaleUnitPrice(
+              product.category,
+              product.weights,
+              weight,
+            ),
             roast,
             grind,
             quantity,
@@ -189,34 +197,39 @@ export const useCart = create<CartState>()(
   ),
 );
 
-/**
- * Total grams of coffee in the cart that counts toward wholesale — every
- * line of an SKU that sells in kilo packs (has a per-kg wholesale rate),
- * regardless of which coffee it is.
- */
+/** Wholesale price for one pack of a cart line, or null if not eligible
+ *  (falls back to the legacy per-kg snapshot for old saved carts). */
+export function lineWholesaleUnit(i: CartItem): number | null {
+  if (i.wholesaleUnitPrice !== undefined) return i.wholesaleUnitPrice;
+  if (i.wholesalePerKg != null) {
+    return Math.round(i.wholesalePerKg * (i.weightGrams / 1000));
+  }
+  return null;
+}
+
+/** Total grams of wholesale-eligible coffee in the cart (any mix). */
 export function getWholesaleEligibleGrams(items: CartItem[]): number {
   return items.reduce(
-    (g, i) => (i.wholesalePerKg != null ? g + i.weightGrams * i.quantity : g),
+    (g, i) =>
+      lineWholesaleUnit(i) !== null ? g + i.weightGrams * i.quantity : g,
     0,
   );
 }
 
 /**
  * Apply wholesale across the cart. Rule: once the cart holds
- * WHOLESALE_MIN_KG of coffee IN TOTAL (any mix of eligible SKUs), every
- * eligible line drops to its own SKU's wholesale rate
- * (`wholesalePerKg × weightGrams / 1000`, rounded). Lines from SKUs
- * without a per-kg rate (drip, gear, gifts…) keep their retail price.
- * Mirrored exactly by the server in lib/order-pricing.ts.
+ * WHOLESALE_MIN_KG of coffee IN TOTAL (any mix of coffees, any pack
+ * size), every coffee line drops to its wholesale pack price (see
+ * wholesaleUnitPrice). Non-coffee lines keep retail. Mirrored exactly by
+ * the server in lib/order-pricing.ts.
  */
 export function getEffectiveItems(items: CartItem[]): EffectiveCartItem[] {
   const active =
     getWholesaleEligibleGrams(items) >= WHOLESALE_MIN_KG * 1000;
   return items.map((i) => {
-    const wholesaleActive = active && i.wholesalePerKg != null;
-    const effectiveUnitPrice = wholesaleActive
-      ? Math.round(i.wholesalePerKg! * (i.weightGrams / 1000))
-      : i.unitPrice;
+    const unit = lineWholesaleUnit(i);
+    const wholesaleActive = active && unit !== null;
+    const effectiveUnitPrice = wholesaleActive ? unit! : i.unitPrice;
     return { ...i, effectiveUnitPrice, wholesaleActive };
   });
 }
