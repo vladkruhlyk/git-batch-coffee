@@ -37,7 +37,7 @@ echo "$REV" > "$OUT/.deploy-rev"
 
 echo "==> upload"
 "${SSH[@]}" 'rm -rf ~/batch-build && mkdir -p ~/batch-build/nodejs'
-tar -C "$OUT" -czf - . | "${SSH[@]}" 'tar -xzf - -C ~/batch-build/nodejs'
+COPYFILE_DISABLE=1 tar --no-xattrs -C "$OUT" -czf - . | "${SSH[@]}" 'tar -xzf - -C ~/batch-build/nodejs'
 "${SSH[@]}" 'bash -s' < scripts/deploy-remote.sh
 
 echo "==> check"
