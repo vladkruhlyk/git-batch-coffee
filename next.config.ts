@@ -16,6 +16,9 @@ const nextConfig: NextConfig = {
     // that hit a transient 5xx instead of failing the whole build.
     staticGenerationMaxConcurrency: 4,
     staticGenerationRetryCount: 3,
+    // Shared hosting caps how many processes we may spawn — keep the
+    // build to a couple of workers so it isn't killed mid-way.
+    cpus: 2,
   },
   images: {
     remotePatterns: [

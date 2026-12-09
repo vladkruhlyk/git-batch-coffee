@@ -42,3 +42,4 @@ next-env.d.ts
 
 # WordPress plugin build artifact
 wordpress/*.zip
+deploy/
