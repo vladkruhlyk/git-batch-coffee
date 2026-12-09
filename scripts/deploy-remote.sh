@@ -13,7 +13,8 @@ cd "$SRC"
 while IFS= read -r line || [ -n "$line" ]; do
   [[ -z "$line" || "$line" == \#* || "$line" != *=* ]] && continue
   k=${line%%=*}; v=${line#*=}
-  v=${v#\"}; v=${v%\"}
+  if [[ "$v" == \'*\' ]]; then v=${v:1:${#v}-2}; fi
+  if [[ "$v" == \"*\" ]]; then v=${v:1:${#v}-2}; fi
   export "$k=$v"
 done < "$APP/config/.env"
 export NEXT_STANDALONE=1 NEXT_TELEMETRY_DISABLED=1 NODE_ENV=production
