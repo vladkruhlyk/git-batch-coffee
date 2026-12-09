@@ -18,6 +18,10 @@ while IFS= read -r line || [ -n "$line" ]; do
   export "$k=$v"
 done < "$APP/config/.env"
 export NEXT_STANDALONE=1 NEXT_TELEMETRY_DISABLED=1 NODE_ENV=production
+# Shared hosting caps threads per account; the box reports 64 CPUs, so
+# Node/V8 would spawn far too many. Keep every pool tiny.
+export NODE_OPTIONS="--v8-pool-size=2 --max-old-space-size=2048"
+export UV_THREADPOOL_SIZE=2
 
 echo "==> npm ci"
 npm ci --no-audit --no-fund --loglevel=error --include=dev
