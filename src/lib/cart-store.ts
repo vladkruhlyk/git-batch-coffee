@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { useSyncExternalStore } from "react";
 import type { Product } from "@/data/products";
 import { getWholesalePerKg, WHOLESALE_MIN_KG } from "./wholesale";
 import type { PromoSnapshot } from "./promo";
@@ -189,31 +190,50 @@ export const useCart = create<CartState>()(
 );
 
 /**
- * Apply wholesale across the cart. For each product slug, sum total kg
- * across its lines; if that total hits WHOLESALE_MIN_KG and the SKU
- * has a per-kg wholesale rate, drop every line of that SKU to the
- * wholesale rate (computed as `wholesalePerKg × weightGrams / 1000`,
- * rounded). Lines from SKUs that don't qualify keep their retail
- * unitPrice unchanged.
+ * Total grams of coffee in the cart that counts toward wholesale — every
+ * line of an SKU that sells in kilo packs (has a per-kg wholesale rate),
+ * regardless of which coffee it is.
+ */
+export function getWholesaleEligibleGrams(items: CartItem[]): number {
+  return items.reduce(
+    (g, i) => (i.wholesalePerKg != null ? g + i.weightGrams * i.quantity : g),
+    0,
+  );
+}
+
+/**
+ * Apply wholesale across the cart. Rule: once the cart holds
+ * WHOLESALE_MIN_KG of coffee IN TOTAL (any mix of eligible SKUs), every
+ * eligible line drops to its own SKU's wholesale rate
+ * (`wholesalePerKg × weightGrams / 1000`, rounded). Lines from SKUs
+ * without a per-kg rate (drip, gear, gifts…) keep their retail price.
+ * Mirrored exactly by the server in lib/order-pricing.ts.
  */
 export function getEffectiveItems(items: CartItem[]): EffectiveCartItem[] {
-  const totalGrams = new Map<string, number>();
-  for (const i of items) {
-    totalGrams.set(
-      i.slug,
-      (totalGrams.get(i.slug) ?? 0) + i.weightGrams * i.quantity,
-    );
-  }
-  const minGrams = WHOLESALE_MIN_KG * 1000;
+  const active =
+    getWholesaleEligibleGrams(items) >= WHOLESALE_MIN_KG * 1000;
   return items.map((i) => {
-    const slugTotal = totalGrams.get(i.slug) ?? 0;
-    const wholesaleActive =
-      i.wholesalePerKg != null && slugTotal >= minGrams;
+    const wholesaleActive = active && i.wholesalePerKg != null;
     const effectiveUnitPrice = wholesaleActive
       ? Math.round(i.wholesalePerKg! * (i.weightGrams / 1000))
       : i.unitPrice;
     return { ...i, effectiveUnitPrice, wholesaleActive };
   });
+}
+
+/**
+ * Wholesale-eligible kg already in the cart, for product pages/cards to
+ * add to the current selection. 0 until the persisted cart has hydrated,
+ * so server and first client render agree (no hydration mismatch).
+ */
+export function useCartWholesaleKg(): number {
+  const grams = useCart((s) => getWholesaleEligibleGrams(s.items));
+  const hydrated = useSyncExternalStore(
+    (cb) => useCart.persist.onFinishHydration(cb),
+    () => useCart.persist.hasHydrated(),
+    () => false,
+  );
+  return hydrated ? grams / 1000 : 0;
 }
 
 /** Derived subtotal — sum of effective line totals (wholesale-aware). */

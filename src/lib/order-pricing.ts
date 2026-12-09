@@ -123,8 +123,10 @@ export async function resolveOrderPricing(
     return byGrams.length === 1 ? byGrams[0] : null;
   };
 
-  // Aggregate total grams per slug across all lines (for the 3kg gate).
-  const totalGrams = new Map<string, number>();
+  // Validate every line and sum the wholesale-eligible weight across the
+  // WHOLE cart (any mix of coffees with a per-kg rate) — same rule as
+  // getEffectiveItems in lib/cart-store.ts.
+  let eligibleGrams = 0;
   for (const it of items) {
     const weight = resolveWeight(it);
     if (!weight) {
@@ -138,18 +140,16 @@ export async function resolveOrderPricing(
     if (!Number.isInteger(it.quantity) || it.quantity < 1) {
       return fail("Некоректна кількість товару.");
     }
-    totalGrams.set(
-      it.productSlug,
-      (totalGrams.get(it.productSlug) ?? 0) + weight.grams * it.quantity,
-    );
+    if ((wholesalePerKg.get(it.productSlug) ?? null) !== null) {
+      eligibleGrams += weight.grams * it.quantity;
+    }
   }
 
   const minGrams = WHOLESALE_MIN_KG * 1000;
   const priced: PricedOrderItem[] = items.map((it) => {
     const weight = resolveWeight(it)!;
     const perKg = wholesalePerKg.get(it.productSlug) ?? null;
-    const slugTotal = totalGrams.get(it.productSlug) ?? 0;
-    const wholesaleApplied = perKg !== null && slugTotal >= minGrams;
+    const wholesaleApplied = perKg !== null && eligibleGrams >= minGrams;
     const unitPrice = wholesaleApplied
       ? Math.round(perKg! * (weight.grams / 1000))
       : weight.price;

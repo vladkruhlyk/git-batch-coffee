@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { formatPrice, cn } from "@/lib/utils";
 import { EASING } from "@/lib/easing";
 import { useAddToCart } from "@/lib/use-add-to-cart";
+import { useCartWholesaleKg } from "@/lib/cart-store";
 import {
   getWholesalePerKg,
   WHOLESALE_MIN_KG,
@@ -53,6 +54,9 @@ export function ProductDetail({ product }: ProductDetailProps) {
     null,
   );
   const addToCart = useAddToCart();
+  // Wholesale counts ALL coffee in the cart — kg already there are added
+  // to the current selection below.
+  const cartKg = useCartWholesaleKg();
 
   const activeWeight = product.weights[weightIndex];
   // Defensive: a product with no weight variants is misconfigured.
@@ -86,8 +90,9 @@ export function ProductDetail({ product }: ProductDetailProps) {
   // wholesale per-kilo rate and the headline price drops accordingly.
   const wholesalePerKg = getWholesalePerKg(product);
   const currentKg = (activeWeight.grams * quantity) / 1000;
+  const combinedKg = currentKg + cartKg;
   const wholesaleActive =
-    wholesalePerKg !== null && currentKg >= WHOLESALE_MIN_KG;
+    wholesalePerKg !== null && combinedKg >= WHOLESALE_MIN_KG;
   // Round PER UNIT then multiply — identical to getEffectiveItems in the
   // cart store (and the product card), so the PDP headline price always
   // equals what the cart/checkout will show for the same selection.
@@ -100,7 +105,7 @@ export function ProductDetail({ product }: ProductDetailProps) {
   // Only computed when wholesale is available and not yet active.
   const kgToWholesale =
     wholesalePerKg && !wholesaleActive
-      ? WHOLESALE_MIN_KG - currentKg
+      ? WHOLESALE_MIN_KG - combinedKg
       : 0;
 
   const handleAddToCart = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -458,7 +463,7 @@ export function ProductDetail({ product }: ProductDetailProps) {
             <div className="mt-4 rounded-[var(--radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-secondary)] px-5 py-4">
               <div className="flex items-baseline justify-between gap-3">
                 <p className="text-[11px] tracking-[0.28em] uppercase text-[var(--color-text-muted)]">
-                  Гуртова ціна від {WHOLESALE_MIN_KG} кг
+                  Гуртова ціна від {WHOLESALE_MIN_KG} кг кави
                 </p>
                 <p className="font-display text-base font-semibold tabular-nums">
                   {formatPrice(wholesalePerKg)}
@@ -472,13 +477,23 @@ export function ProductDetail({ product }: ProductDetailProps) {
                 <span className="text-[var(--color-text-primary)] font-medium tabular-nums">
                   {kgToWholesale.toFixed(2).replace(/\.?0+$/, "")} кг
                 </span>{" "}
-                — і отримаєш знижку −{WHOLESALE_DISCOUNT_PERCENT}%.
+                будь-якої кави — і отримаєш знижку −{WHOLESALE_DISCOUNT_PERCENT}%.
+                {cartKg > 0 && (
+                  <>
+                    {" "}
+                    У кошику вже{" "}
+                    <span className="tabular-nums">
+                      {cartKg.toFixed(2).replace(/\.?0+$/, "")} кг
+                    </span>
+                    .
+                  </>
+                )}
               </p>
               <div className="mt-3 h-[3px] rounded-full bg-[var(--color-border-strong)]/40 overflow-hidden">
                 <div
                   className="h-full rounded-full transition-[width] duration-500"
                   style={{
-                    width: `${Math.min(100, (currentKg / WHOLESALE_MIN_KG) * 100)}%`,
+                    width: `${Math.min(100, (combinedKg / WHOLESALE_MIN_KG) * 100)}%`,
                     backgroundColor: "#E9D358",
                   }}
                 />
@@ -497,7 +512,7 @@ export function ProductDetail({ product }: ProductDetailProps) {
                 </span>{" "}
                 · ціна {formatPrice(wholesalePerKg!)} за кілограм при{" "}
                 <span className="tabular-nums">
-                  {currentKg.toFixed(2).replace(/\.?0+$/, "")} кг
+                  {combinedKg.toFixed(2).replace(/\.?0+$/, "")} кг
                 </span>
                 .
               </p>

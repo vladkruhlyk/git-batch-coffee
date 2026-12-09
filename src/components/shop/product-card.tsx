@@ -10,6 +10,7 @@ import { getWholesalePerKg, WHOLESALE_MIN_KG } from "@/lib/wholesale";
 import { formatPrice, cn } from "@/lib/utils";
 import { EASING } from "@/lib/easing";
 import { useAddToCart } from "@/lib/use-add-to-cart";
+import { useCartWholesaleKg } from "@/lib/cart-store";
 import type { Product } from "@/data/products";
 
 interface ProductCardProps {
@@ -41,6 +42,9 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
   const [roastIndex, setRoastIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const addToCart = useAddToCart();
+  // Wholesale counts ALL coffee in the cart — kg already there are added
+  // to the current selection below.
+  const cartKg = useCartWholesaleKg();
 
   // A product with no weight variants is misconfigured (the Sanity
   // schema requires ≥1, but a draft / bad import could slip through).
@@ -58,7 +62,7 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
   const wholesalePerKg = getWholesalePerKg(product);
   const currentKg = (weight.grams * quantity) / 1000;
   const wholesaleEligible =
-    wholesalePerKg !== null && currentKg >= WHOLESALE_MIN_KG;
+    wholesalePerKg !== null && currentKg + cartKg >= WHOLESALE_MIN_KG;
   const retailTotal = weight.price * quantity;
   // Round PER UNIT then multiply — identical to getEffectiveItems in the
   // cart store. Rounding the whole total once instead diverges by a few
