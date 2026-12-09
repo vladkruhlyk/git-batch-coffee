@@ -57,10 +57,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unknown _type" }, { status: 400 });
   }
 
-  // Next 16 expects an explicit profile arg — "max" expires every cached
-  // entry tied to the tag.
-  revalidateTag(type, "max");
-  if (body.slug) revalidateTag(`${type}:${body.slug}`, "max");
+  // `expire: 0` drops the cached entry right away, so the very next visit
+  // after an edit in WordPress renders fresh content. ("max" would serve
+  // the stale page once more while regenerating in the background.)
+  revalidateTag(type, { expire: 0 });
+  if (body.slug) revalidateTag(`${type}:${body.slug}`, { expire: 0 });
 
   return NextResponse.json({ revalidated: true, type, slug: body.slug ?? null });
 }
