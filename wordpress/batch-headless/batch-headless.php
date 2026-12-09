@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BATCH Headless CMS
  * Description: Адмінка для сайту batchcoffeeroastery.com — товари, банери, категорії, рецепти, журнал, команда, промокоди, налаштування. Віддає дані сайту через REST API (/wp-json/batch/v1/...).
- * Version: 1.0.0
+ * Version: 1.1.0
  * Author: BATCH
  * Requires PHP: 7.4
  *
@@ -850,6 +850,116 @@ add_action('before_delete_post', function ($post_id) {
 add_action('acf/save_post', function ($post_id) {
     if ($post_id === 'options') batch_ping_site('siteSettings');
 }, 20);
+
+/* -------------------------------------------------------------------------
+ * Admin list tables: photo, category, prices, stock at a glance
+ * ---------------------------------------------------------------------- */
+
+const BATCH_CATEGORY_LABELS = ['beans' => 'Кава в зернах', 'drip' => 'Дріп-пакети', 'capsules' => 'Капсули', 'gear' => 'Аксесуари', 'grinders' => 'Млинки', 'gifts' => 'Подарункові сети'];
+
+function batch_admin_thumb($url)
+{
+    if (!$url) return '<span style="display:inline-block;width:56px;height:56px;border-radius:8px;background:#eee"></span>';
+    return '<img src="' . esc_url($url) . '" style="width:56px;height:56px;object-fit:cover;border-radius:8px;display:block" loading="lazy" alt="">';
+}
+
+add_action('admin_head', function () {
+    echo '<style>.column-batch_photo{width:72px}.column-batch_cat{width:140px}.column-batch_stock{width:110px}.column-batch_badge{width:110px}.column-batch_price{width:260px}.batch-price{display:block;line-height:1.6}.batch-price b{font-weight:600}</style>';
+});
+
+add_filter('manage_batch_product_posts_columns', function ($cols) {
+    return [
+        'cb'          => $cols['cb'],
+        'batch_photo' => 'Фото',
+        'title'       => 'Назва',
+        'batch_cat'   => 'Категорія',
+        'batch_price' => 'Ціни',
+        'batch_stock' => 'Наявність',
+        'batch_badge' => 'Бейдж',
+    ];
+});
+
+add_action('manage_batch_product_posts_custom_column', function ($col, $id) {
+    switch ($col) {
+        case 'batch_photo':
+            $url = null;
+            foreach ((array) batch_f('gallery', $id) as $g) {
+                $img = is_array($g) ? ($g['image'] ?? null) : null;
+                if (is_array($img)) { $url = $img['sizes']['thumbnail'] ?? $img['url'] ?? null; break; }
+                if (is_numeric($img)) { $url = wp_get_attachment_image_url((int) $img, 'thumbnail'); break; }
+            }
+            echo batch_admin_thumb($url);
+            break;
+        case 'batch_cat':
+            $c = batch_f('category', $id);
+            echo esc_html(BATCH_CATEGORY_LABELS[$c] ?? ($c ?: '—'));
+            break;
+        case 'batch_price':
+            $rows = [];
+            foreach ((array) batch_f('weights', $id) as $w) {
+                if (!is_array($w)) continue;
+                $line = '<span class="batch-price">' . esc_html($w['label'] ?? '') . ' — <b>' . esc_html(number_format((float) ($w['price'] ?? 0), 0, '', ' ')) . ' ₴</b>';
+                if (!empty($w['wholesalePrice'])) $line .= ' <span style="color:#888">(гурт ' . esc_html(number_format((float) $w['wholesalePrice'], 0, '', ' ')) . ' ₴)</span>';
+                $rows[] = $line . '</span>';
+            }
+            echo $rows ? implode('', $rows) : '<span style="color:#b32d2e">немає цін</span>';
+            break;
+        case 'batch_stock':
+            $in = batch_f('inStock', $id);
+            $yes = ($in === null || $in === '') ? true : (bool) $in;
+            echo $yes ? '<span style="color:#1a7f37">● В наявності</span>' : '<span style="color:#b32d2e">● Немає</span>';
+            break;
+        case 'batch_badge':
+            echo esc_html(batch_f('badge', $id) ?: '—');
+            break;
+    }
+}, 10, 2);
+
+// Category filter dropdown above the product list.
+add_action('restrict_manage_posts', function ($post_type) {
+    if ($post_type !== 'batch_product') return;
+    $current = sanitize_key($_GET['batch_cat'] ?? '');
+    echo '<select name="batch_cat"><option value="">Усі категорії</option>';
+    foreach (BATCH_CATEGORY_LABELS as $k => $label) {
+        printf('<option value="%s"%s>%s</option>', esc_attr($k), selected($current, $k, false), esc_html($label));
+    }
+    echo '</select>';
+});
+
+add_action('pre_get_posts', function ($q) {
+    if (!is_admin() || !$q->is_main_query() || $q->get('post_type') !== 'batch_product') return;
+    $cat = sanitize_key($_GET['batch_cat'] ?? '');
+    if ($cat) $q->set('meta_query', [['key' => 'category', 'value' => $cat]]);
+    if (!$q->get('orderby')) { $q->set('orderby', 'title'); $q->set('order', 'ASC'); }
+});
+
+// Thumbnail + order columns for the image-based types.
+foreach (['batch_banner', 'batch_category', 'batch_brew_guide', 'batch_team'] as $cpt) {
+    add_filter("manage_{$cpt}_posts_columns", function ($cols) {
+        $out = ['cb' => $cols['cb'], 'batch_photo' => 'Фото', 'title' => $cols['title'], 'batch_order' => 'Порядок'];
+        return $out;
+    });
+    add_action("manage_{$cpt}_posts_custom_column", function ($col, $id) {
+        if ($col === 'batch_photo') echo batch_admin_thumb(get_the_post_thumbnail_url($id, 'thumbnail') ?: null);
+        if ($col === 'batch_order') echo (int) get_post_field('menu_order', $id);
+    }, 10, 2);
+}
+
+// Promo codes: show the rule next to the code.
+add_filter('manage_batch_promo_posts_columns', fn($cols) => ['cb' => $cols['cb'], 'title' => 'Код', 'batch_rule' => 'Знижка', 'batch_active' => 'Статус']);
+add_action('manage_batch_promo_posts_custom_column', function ($col, $id) {
+    if ($col === 'batch_rule') {
+        $v = batch_num(batch_f('discountValue', $id)) ?? 0;
+        echo esc_html(batch_f('discountType', $id) === 'fixed' ? "−{$v} ₴" : "−{$v}%");
+        $min = batch_num(batch_f('minSubtotal', $id));
+        if ($min) echo '<br><span style="color:#888">від ' . esc_html($min) . ' ₴</span>';
+    }
+    if ($col === 'batch_active') {
+        $a = batch_f('active', $id);
+        echo (($a === null || $a === '') ? true : (bool) $a) && get_post_status($id) === 'publish'
+            ? '<span style="color:#1a7f37">● Активний</span>' : '<span style="color:#888">● Вимкнений</span>';
+    }
+}, 10, 2);
 
 // Show a short hint above the product list so editors know where things live.
 add_action('admin_notices', function () {
