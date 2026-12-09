@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/site";
 import { NextResponse, type NextRequest } from "next/server";
 import { buildWayForPayPayload } from "@/lib/wayforpay/payload";
 import { getOrderByIdAdmin } from "@/lib/orders-admin";
@@ -48,7 +49,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const payload = await buildWayForPayPayload(order, req.nextUrl.origin);
+    // Use the configured public URL, NOT req.nextUrl.origin: behind
+    // Hostinger's proxy the request origin is the internal
+    // http://0.0.0.0:3000, which WayForPay would then use for the
+    // webhook (serviceUrl) and the customer's return redirect.
+    const payload = await buildWayForPayPayload(order, SITE_URL);
     return NextResponse.json(payload);
   } catch (e) {
     // Without this catch, Next's default 500 response is an HTML page —

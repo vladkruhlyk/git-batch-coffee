@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import { SITE_URL } from "@/lib/site";
 
 /**
  * GET /api/wayforpay/return
@@ -23,6 +24,9 @@ export const runtime = "nodejs";
  *  return URL, so we accept both. */
 async function handleReturn(req: NextRequest): Promise<Response> {
   const url = new URL(req.url);
+  // Redirects are built on the public site URL — behind the hosting
+  // proxy `req.url` carries the internal http://0.0.0.0:3000 origin.
+  const base = SITE_URL;
   let ref = url.searchParams.get("orderReference");
   if (!ref && req.method === "POST") {
     const text = await req.text();
@@ -30,7 +34,7 @@ async function handleReturn(req: NextRequest): Promise<Response> {
     ref = params.get("orderReference");
   }
   if (!ref) {
-    return NextResponse.redirect(new URL("/", req.url));
+    return NextResponse.redirect(new URL("/", base));
   }
 
   const supabase = createSupabaseAdminClient();
@@ -45,10 +49,10 @@ async function handleReturn(req: NextRequest): Promise<Response> {
   // where a logged-in customer can still find the order.
   if (payErr) {
     console.error("wayforpay/return payment lookup failed:", payErr);
-    return NextResponse.redirect(new URL("/account/orders", req.url));
+    return NextResponse.redirect(new URL("/account/orders", base));
   }
   if (!payment) {
-    return NextResponse.redirect(new URL("/", req.url));
+    return NextResponse.redirect(new URL("/", base));
   }
 
   const { data: order, error: orderErr } = await supabase
@@ -58,13 +62,13 @@ async function handleReturn(req: NextRequest): Promise<Response> {
     .maybeSingle();
   if (orderErr) {
     console.error("wayforpay/return order lookup failed:", orderErr);
-    return NextResponse.redirect(new URL("/account/orders", req.url));
+    return NextResponse.redirect(new URL("/account/orders", base));
   }
   if (!order) {
-    return NextResponse.redirect(new URL("/", req.url));
+    return NextResponse.redirect(new URL("/", base));
   }
 
-  const target = new URL(`/order/${order.number}`, req.url);
+  const target = new URL(`/order/${order.number}`, base);
   target.searchParams.set("token", order.view_token);
   // Force GET on the redirect — even when WayForPay POSTs us with form
   // data, the customer's browser should follow with a plain navigation.
