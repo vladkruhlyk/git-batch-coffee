@@ -11,6 +11,9 @@ const wpHost = (() => {
 })();
 
 const nextConfig: NextConfig = {
+  // Self-contained server bundle for the SSH deploy (scripts/deploy.sh) —
+  // same layout Hostinger's own builder produces. Off for local dev/build.
+  ...(process.env.NEXT_STANDALONE ? { output: "standalone" as const } : {}),
   experimental: {
     // WordPress sits on shared hosting: prerender gently and retry a page
     // that hit a transient 5xx instead of failing the whole build.
