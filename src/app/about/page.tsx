@@ -3,7 +3,7 @@ import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { HomeAbout } from "@/components/home/about";
 import { AboutTeam } from "@/components/about/team";
-import { fetchTeamMembers } from "@/sanity/lib/fetchers";
+import { fetchTeamMembers } from "@/cms/fetchers";
 
 export const metadata: Metadata = {
   title: "Про нас — BATCH Coffee",

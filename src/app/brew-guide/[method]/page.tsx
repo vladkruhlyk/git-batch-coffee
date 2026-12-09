@@ -5,13 +5,13 @@ import { ArrowLeft, Coffee, Droplets, Thermometer, Timer } from "lucide-react";
 import { Container } from "@/components/layout/container";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
-import { fetchBrewGuideBySlug, fetchBrewGuides } from "@/sanity/lib/fetchers";
+import { fetchBrewGuideBySlug, fetchBrewGuides } from "@/cms/fetchers";
 
 interface PageProps {
   params: Promise<{ method: string }>;
 }
 
-export const revalidate = 60;
+export const revalidate = 3600;
 
 export async function generateMetadata({
   params,

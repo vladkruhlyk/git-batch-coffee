@@ -4,7 +4,7 @@ import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { ProductDetail } from "@/components/shop/product-detail";
 import { getStartingPrice } from "@/data/products";
-import { fetchProductBySlug, fetchProducts } from "@/sanity/lib/fetchers";
+import { fetchProductBySlug, fetchProducts } from "@/cms/fetchers";
 import { SITE_URL } from "@/lib/site";
 
 interface PageProps {
@@ -12,7 +12,7 @@ interface PageProps {
 }
 
 // ISR fallback — webhook handles instant updates per-slug.
-export const revalidate = 60;
+export const revalidate = 3600;
 
 export async function generateStaticParams() {
   const products = await fetchProducts();

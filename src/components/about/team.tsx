@@ -5,7 +5,7 @@ import { Container } from "@/components/layout/container";
 import { SectionKicker } from "@/components/layout/section-kicker";
 import { WordReveal } from "@/components/animations/word-reveal";
 import { Reveal } from "@/components/animations/reveal";
-import type { TeamMemberView } from "@/sanity/lib/adapters";
+import type { TeamMemberView } from "@/cms/adapters";
 
 /**
  * "Команда" section on /about — a grid of people, each a round photo with

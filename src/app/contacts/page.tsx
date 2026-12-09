@@ -8,7 +8,7 @@ import { Container } from "@/components/layout/container";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { SectionKicker } from "@/components/layout/section-kicker";
-import { fetchSiteSettings } from "@/sanity/lib/fetchers";
+import { fetchSiteSettings } from "@/cms/fetchers";
 
 export const metadata: Metadata = {
   title: "Контакти — BATCH Coffee",
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     "Адреса кавʼярні, телефон, соцмережі та графік роботи BATCH Coffee Roastery.",
 };
 
-export const revalidate = 60;
+export const revalidate = 3600;
 
 /**
  * Contacts — single-page directory: address + map placeholder, phone, email,

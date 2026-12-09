@@ -24,7 +24,7 @@ import type {
   RoastProfile,
 } from "@/data/products";
 
-interface SanityImage {
+interface RawImage {
   url?: string;
   alt?: string;
 }
@@ -37,7 +37,7 @@ interface SanityImage {
  *   - Last resort: a neutral cream gradient so the layout never collapses.
  */
 function imageOrGradient(
-  image: SanityImage | undefined,
+  image: RawImage | undefined,
   fallbackGradient: string | undefined,
 ): string {
   if (image?.url) {
@@ -51,7 +51,7 @@ function imageOrGradient(
 // Product
 // ---------------------------------------------------------------------------
 
-export interface SanityProduct {
+export interface RawProduct {
   _id: string;
   name: string;
   slug: string;
@@ -86,11 +86,11 @@ export interface SanityProduct {
     time?: string;
     tip?: string;
   }>;
-  gallery?: SanityImage[];
+  gallery?: RawImage[];
   fallbackGradient?: string;
 }
 
-export function adaptProduct(s: SanityProduct): Product {
+export function adaptProduct(s: RawProduct): Product {
   // Resolve the rendering gallery — uploaded images first, gradient
   // fallback last. Components treat the result as a CSS background-image
   // value so the same array works for both.
@@ -135,7 +135,7 @@ export function adaptProduct(s: SanityProduct): Product {
 // Banner
 // ---------------------------------------------------------------------------
 
-export interface SanityBanner {
+export interface RawBanner {
   _id: string;
   slug: string;
   kicker?: string;
@@ -147,7 +147,7 @@ export interface SanityBanner {
   secondaryLabel?: string;
   secondaryHref?: string;
   badge?: string;
-  image?: SanityImage;
+  image?: RawImage;
   markTint?: string;
   fallbackBg?: string;
 }
@@ -170,7 +170,7 @@ export interface BannerView {
   fallbackBg: string;
 }
 
-export function adaptBanner(s: SanityBanner): BannerView {
+export function adaptBanner(s: RawBanner): BannerView {
   return {
     slug: s.slug,
     kicker: s.kicker ?? "",
@@ -192,12 +192,12 @@ export function adaptBanner(s: SanityBanner): BannerView {
 // Category
 // ---------------------------------------------------------------------------
 
-export interface SanityCategory {
+export interface RawCategory {
   _id: string;
   title: string;
   href: string;
   gradient?: string;
-  image?: SanityImage;
+  image?: RawImage;
 }
 
 export interface CategoryView {
@@ -211,7 +211,7 @@ export interface CategoryView {
   iconUrl?: string;
 }
 
-export function adaptCategory(s: SanityCategory): CategoryView {
+export function adaptCategory(s: RawCategory): CategoryView {
   return {
     slug: s.href.replace(/[^a-z]/gi, "-").toLowerCase(),
     title: s.title,
@@ -229,7 +229,7 @@ export function adaptCategory(s: SanityCategory): CategoryView {
 // Brew guide
 // ---------------------------------------------------------------------------
 
-export interface SanityBrewGuide {
+export interface RawBrewGuide {
   _id: string;
   name: string;
   slug: string;
@@ -240,12 +240,12 @@ export interface SanityBrewGuide {
   waterTemp?: string;
   totalTime?: string;
   gradient?: string;
-  image?: SanityImage;
+  image?: RawImage;
   steps?: Array<{ time?: string; title: string; body: string }>;
   tips?: string[];
 }
 
-export function adaptBrewGuide(s: SanityBrewGuide): BrewGuide {
+export function adaptBrewGuide(s: RawBrewGuide): BrewGuide {
   return {
     slug: s.slug,
     name: s.name,
@@ -275,7 +275,7 @@ interface PortableTextBlock {
   asset?: { url?: string };
 }
 
-export interface SanityJournalPost {
+export interface RawJournalPost {
   _id: string;
   title: string;
   slug: string;
@@ -284,7 +284,7 @@ export interface SanityJournalPost {
   publishedAt: string;
   readTime?: string;
   author?: string;
-  coverImage?: SanityImage;
+  coverImage?: RawImage;
   coverGradient?: string;
   body?: PortableTextBlock[];
   related?: Array<{
@@ -295,7 +295,7 @@ export interface SanityJournalPost {
     excerpt?: string;
     publishedAt?: string;
     readTime?: string;
-    coverImage?: SanityImage;
+    coverImage?: RawImage;
     coverGradient?: string;
   }>;
 }
@@ -367,7 +367,7 @@ function portableTextToBlocks(body: PortableTextBlock[]): JournalBlock[] {
   return out;
 }
 
-export function adaptJournalPost(s: SanityJournalPost): JournalPost {
+export function adaptJournalPost(s: RawJournalPost): JournalPost {
   return {
     slug: s.slug,
     title: s.title,
@@ -394,11 +394,11 @@ export function adaptJournalPost(s: SanityJournalPost): JournalPost {
 // Team member (Про нас)
 // ---------------------------------------------------------------------------
 
-export interface SanityTeamMember {
+export interface RawTeamMember {
   _id: string;
   name: string;
   role?: string;
-  photo?: SanityImage;
+  photo?: RawImage;
 }
 
 export interface TeamMemberView {
@@ -408,7 +408,7 @@ export interface TeamMemberView {
   photoUrl?: string;
 }
 
-export function adaptTeamMember(s: SanityTeamMember): TeamMemberView {
+export function adaptTeamMember(s: RawTeamMember): TeamMemberView {
   return {
     id: s._id,
     name: s.name,
@@ -417,7 +417,7 @@ export function adaptTeamMember(s: SanityTeamMember): TeamMemberView {
   };
 }
 
-export interface SanitySiteSettings {
+export interface RawSiteSettings {
   title?: string;
   description?: string;
   contactPhone?: string;
@@ -428,9 +428,9 @@ export interface SanitySiteSettings {
   telegram?: string;
   facebook?: string;
   promoBarText?: string;
-  logoBlack?: SanityImage;
-  logoWhite?: SanityImage;
-  visitPhoto?: SanityImage;
+  logoBlack?: RawImage;
+  logoWhite?: RawImage;
+  visitPhoto?: RawImage;
 }
 
 export interface SiteSettingsView {
@@ -450,7 +450,7 @@ export interface SiteSettingsView {
 }
 
 export function adaptSiteSettings(
-  s: SanitySiteSettings | null,
+  s: RawSiteSettings | null,
 ): SiteSettingsView {
   return {
     title: s?.title ?? "BATCH Coffee Roastery",

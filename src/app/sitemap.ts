@@ -3,7 +3,7 @@ import {
   fetchBrewGuides,
   fetchJournalPosts,
   fetchProducts,
-} from "@/sanity/lib/fetchers";
+} from "@/cms/fetchers";
 import { SITE_URL } from "@/lib/site";
 
 /**

@@ -1,4 +1,4 @@
-import { client as sanityClient } from "@/sanity/lib/client";
+import { fetchCatalog } from "./catalog-client";
 import type { CartItem } from "./cart-store";
 import { WHOLESALE_DISCOUNT_PERCENT } from "./wholesale";
 
@@ -26,16 +26,16 @@ import { WHOLESALE_DISCOUNT_PERCENT } from "./wholesale";
  * sees consistent with what the server will charge.
  */
 
-interface SanityWeight {
+interface RawWeight {
   grams: number;
   label: string;
   price: number;
-  wholesalePrice?: number;
+  wholesalePrice?: number | null;
 }
 
 interface ProductPriceRow {
   slug: string;
-  weights: SanityWeight[];
+  weights?: RawWeight[];
 }
 
 export interface PriceRefreshResult {
@@ -59,12 +59,9 @@ export async function refreshCartPrices(
   // Unique slugs — one round-trip total, no matter how many lines.
   const slugs = Array.from(new Set(items.map((i) => i.slug)));
 
-  const rows = await sanityClient.fetch<ProductPriceRow[]>(
-    `*[_type == "product" && slug.current in $slugs]{
-      "slug": slug.current,
-      weights[]{ label, grams, price, wholesalePrice }
-    }`,
-    { slugs },
+  const slugSet = new Set(slugs);
+  const rows: ProductPriceRow[] = (await fetchCatalog()).filter((p) =>
+    slugSet.has(p.slug),
   );
 
   // slug → weightLabel → currentPrice; plus wholesale per-kg (derived

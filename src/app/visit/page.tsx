@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { HomeVisit } from "@/components/home/visit";
-import { fetchSiteSettings } from "@/sanity/lib/fetchers";
+import { fetchSiteSettings } from "@/cms/fetchers";
 
 export const metadata: Metadata = {
   title: "Кав'ярня в Полтаві — BATCH Coffee",
 };
 
-export const revalidate = 60;
+export const revalidate = 3600;
 
 export default async function VisitPage() {
   const settings = await fetchSiteSettings();

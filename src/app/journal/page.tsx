@@ -4,14 +4,14 @@ import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { Container } from "@/components/layout/container";
 import { SectionKicker } from "@/components/layout/section-kicker";
-import { fetchJournalPosts } from "@/sanity/lib/fetchers";
+import { fetchJournalPosts } from "@/cms/fetchers";
 
 export const metadata: Metadata = {
   title: "Journal — BATCH Coffee",
   description: "Історії ферм, гайди по заварюванню, основи спешіалті кави.",
 };
 
-export const revalidate = 60;
+export const revalidate = 3600;
 
 /** Repeating tile sizes for the offset grid. Three values — one per
  *  column — repeat through the post list to keep the editorial feel

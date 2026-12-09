@@ -7,7 +7,7 @@ import {
   type CategoryKey,
   type RoastProfile,
 } from "@/data/products";
-import { fetchProducts } from "@/sanity/lib/fetchers";
+import { fetchProducts } from "@/cms/fetchers";
 
 export const metadata: Metadata = {
   title: "Каталог — BATCH Coffee",
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 // ISR fallback — webhook handles instant updates; this is the safety net.
-export const revalidate = 60;
+export const revalidate = 3600;
 
 /** Whitelist of valid category slugs — used to reject unknown `?category=`
  *  values (e.g. "grinders" from the homepage tiles that don't have a real

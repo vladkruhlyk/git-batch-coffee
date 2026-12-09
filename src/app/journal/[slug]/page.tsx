@@ -9,9 +9,9 @@ import type { JournalBlock, JournalPost } from "@/data/journal";
 import {
   fetchJournalPostBySlug,
   fetchJournalPosts,
-} from "@/sanity/lib/fetchers";
+} from "@/cms/fetchers";
 
-export const revalidate = 60;
+export const revalidate = 3600;
 
 interface PageProps {
   params: Promise<{ slug: string }>;

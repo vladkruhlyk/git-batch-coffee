@@ -1,12 +1,11 @@
-import { freshClient } from "@/sanity/lib/client";
-import { PROMO_CODE_BY_CODE_QUERY } from "@/sanity/queries";
+import { wpGet } from "@/cms/wp";
 import { discountFromSnapshot, type PromoSnapshot } from "./promo";
 import { withRetry } from "./retry";
 
 /**
  * Server-only promo resolution + validation. Imported by api/promo/validate
  * (the cart "Apply" check) and api/orders/create (the authoritative charge),
- * so both gates run the EXACT same rules against Sanity.
+ * so both gates run the EXACT same rules against the CMS.
  */
 
 export interface PromoRule {
@@ -19,26 +18,24 @@ export interface PromoRule {
   minSubtotal?: number | null;
 }
 
-/** Fetch a promo rule from Sanity by code (case-insensitive), or null. */
+/** Fetch a promo rule from the CMS by code (case-insensitive), or null. */
 export async function resolvePromoRule(
   rawCode: string | null | undefined,
 ): Promise<PromoRule | null> {
   if (!rawCode || typeof rawCode !== "string") return null;
   // Cap defensively — callers validate, but this is the last gate before
-  // the value is interpolated as a GROQ $param.
+  // the value is put into the request URL.
   if (rawCode.length > 50) return null;
   const code = rawCode.trim().toUpperCase();
   if (!code) return null;
-  // freshClient bypasses Sanity's CDN so a disabled/expired code stops
-  // working immediately — the CDN would otherwise serve the old rule for
-  // minutes. revalidate:30 still caches repeat lookups in Next for 30s
-  // (publish-to-live within ~30s, no hammering on hot codes).
+  // Promo lookups are authenticated (codes aren't public) and cached for
+  // 30s, tagged so saving a code in WordPress purges it immediately.
   const rule = await withRetry(() =>
-    freshClient.fetch<PromoRule | null>(
-      PROMO_CODE_BY_CODE_QUERY,
-      { code },
-      { next: { revalidate: 30, tags: ["promoCode"] } },
-    ),
+    wpGet<PromoRule | null>(`/promo/${encodeURIComponent(code)}`, {
+      auth: true,
+      tags: ["promoCode"],
+      revalidate: 30,
+    }),
   );
   return rule ?? null;
 }

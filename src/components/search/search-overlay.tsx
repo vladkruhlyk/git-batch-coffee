@@ -14,9 +14,8 @@ import { EASING } from "@/lib/easing";
 import { useSearch } from "@/lib/search-store";
 import { cn, formatPrice } from "@/lib/utils";
 import { CATEGORIES, getStartingPrice, type Product } from "@/data/products";
-import { client as sanityClient } from "@/sanity/lib/client";
-import { adaptProduct, type SanityProduct } from "@/sanity/lib/adapters";
-import { PRODUCTS_QUERY } from "@/sanity/queries";
+import { adaptProduct } from "@/cms/adapters";
+import { fetchCatalog } from "@/lib/catalog-client";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 
 /**
@@ -47,7 +46,7 @@ export function SearchOverlay() {
   // clamp a stale index when results shrink.
   const [activeSlug, setActiveSlug] = useState<string | null>(null);
 
-  // All products — fetched from Sanity (the live catalogue), not the
+  // All products — fetched from the CMS (the live catalogue), not the
   // hardcoded demo data. Re-fetched when the overlay opens if the cached
   // copy is older than the TTL, so products (re)published in Studio
   // mid-session show up without a full page reload. Within the TTL we
@@ -65,8 +64,7 @@ export function SearchOverlay() {
     if (products.length > 0 && Date.now() - lastFetchRef.current < FRESH_MS)
       return;
     fetchingRef.current = true;
-    sanityClient
-      .fetch<SanityProduct[]>(PRODUCTS_QUERY)
+    fetchCatalog()
       .then((raw) => {
         setProducts(
           raw

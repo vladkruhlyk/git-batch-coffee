@@ -5,7 +5,7 @@ import { Container } from "@/components/layout/container";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { SectionKicker } from "@/components/layout/section-kicker";
-import { fetchBrewGuides } from "@/sanity/lib/fetchers";
+import { fetchBrewGuides } from "@/cms/fetchers";
 
 export const metadata: Metadata = {
   title: "Brew Guide — BATCH Coffee",
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     "Покрокові гайди по заварюванню: V60, Аеропрес, Chemex, френч-прес, еспресо, Moka.",
 };
 
-export const revalidate = 60;
+export const revalidate = 3600;
 
 /**
  * Brew Guide index — grid of brewing methods with quick params at a glance.

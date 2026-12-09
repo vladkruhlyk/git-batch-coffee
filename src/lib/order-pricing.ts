@@ -1,4 +1,4 @@
-import { freshClient } from "@/sanity/lib/client";
+import { wpGet } from "@/cms/wp";
 import { WHOLESALE_DISCOUNT_PERCENT, WHOLESALE_MIN_KG } from "./wholesale";
 import { withRetry } from "./retry";
 
@@ -7,7 +7,7 @@ import { withRetry } from "./retry";
  *
  * The browser sends unit prices, but they CANNOT be trusted — a tampered
  * request could set `unitPrice: 1` and underpay. So at order creation we
- * re-fetch every line's price from Sanity by slug + weight, re-apply the
+ * re-fetch every line's price from the CMS by slug + weight, re-apply the
  * wholesale rule ourselves, and charge those numbers. The client's prices
  * are ignored entirely for money.
  *
@@ -16,7 +16,7 @@ import { withRetry } from "./retry";
  * preview the customer saw matches what we charge — unless they tampered
  * or a price changed, in which case the SERVER number wins.
  *
- * Also rejects lines whose product/weight no longer exists in Sanity
+ * Also rejects lines whose product/weight no longer exists in the CMS
  * (deleted SKU), so we never create an order referencing a phantom item.
  */
 
@@ -57,13 +57,6 @@ interface RawProduct {
   weights: RawWeight[];
 }
 
-const ORDER_PRICING_QUERY = `
-  *[_type == "product" && slug.current in $slugs]{
-    "slug": slug.current,
-    weights[]{ label, grams, price, wholesalePrice }
-  }
-`;
-
 function fail(error: string): OrderPricingResult {
   return { ok: false, items: [], subtotal: 0, error };
 }
@@ -76,17 +69,15 @@ export async function resolveOrderPricing(
   }
 
   const slugs = Array.from(new Set(items.map((i) => i.productSlug)));
-  // freshClient bypasses Sanity's CDN (useCdn: false) — `revalidate: 0`
-  // alone only controls Next's fetch cache, NOT Sanity's edge cache, and
-  // charging against a minutes-stale CDN price after a price hike would
-  // underbill. Money paths read the live API.
-  // Retry: this is a live (uncached) Sanity call on every checkout, so a
+  // `fresh` bypasses every cache (Next's and WordPress's) — charging
+  // against a stale price after a price hike would underbill. Money paths
+  // always read the live catalog.
+  // Retry: this is a live (uncached) call on every checkout, so a
   // transient "fetch failed" must not kill the order — try a few times.
   const rows = await withRetry(() =>
-    freshClient.fetch<RawProduct[]>(
-      ORDER_PRICING_QUERY,
-      { slugs },
-      { next: { revalidate: 0 } },
+    wpGet<RawProduct[]>(
+      `/products?slugs=${slugs.map(encodeURIComponent).join(",")}`,
+      { fresh: true },
     ),
   );
 

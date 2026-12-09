@@ -1,15 +1,27 @@
 import type { NextConfig } from "next";
 
+/** Host of the WordPress admin — product photos etc. are served from its
+ *  media library, so next/image must be allowed to fetch from it. */
+const wpHost = (() => {
+  try {
+    return new URL(process.env.WP_URL ?? "").hostname;
+  } catch {
+    return null;
+  }
+})();
+
 const nextConfig: NextConfig = {
+  experimental: {
+    // WordPress sits on shared hosting: prerender gently and retry a page
+    // that hit a transient 5xx instead of failing the whole build.
+    staticGenerationMaxConcurrency: 4,
+    staticGenerationRetryCount: 3,
+  },
   images: {
-    // Whitelist Sanity's image CDN so next/image can fetch + optimise the
-    // assets editors upload via Studio. Only the production host — Sanity
-    // serves all project assets from the same domain.
     remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "cdn.sanity.io",
-      },
+      ...(wpHost ? [{ protocol: "https" as const, hostname: wpHost }] : []),
+      // Final admin address once DNS is switched.
+      { protocol: "https", hostname: "cms.batchcoffeeroastery.com" },
     ],
   },
 };

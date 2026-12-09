@@ -9,7 +9,7 @@ import {
   fetchBanners,
   fetchCategories,
   fetchProducts,
-} from "@/sanity/lib/fetchers";
+} from "@/cms/fetchers";
 
 /**
  * Homepage — onelove-style commerce focus.
@@ -23,7 +23,7 @@ import {
 
 // ISR fallback — even if the webhook fails, content goes stale at most
 // once a minute.
-export const revalidate = 60;
+export const revalidate = 3600;
 
 export default async function HomePage() {
   const [banners, categories, products] = await Promise.all([

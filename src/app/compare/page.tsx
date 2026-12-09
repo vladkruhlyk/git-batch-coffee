@@ -10,9 +10,8 @@ import { Footer } from "@/components/layout/footer";
 import { SectionKicker } from "@/components/layout/section-kicker";
 import { TasteMeters } from "@/components/shop/taste-meters";
 import { isCoffeeCategory, type Product } from "@/data/products";
-import { client as sanityClient } from "@/sanity/lib/client";
-import { adaptProduct, type SanityProduct } from "@/sanity/lib/adapters";
-import { PRODUCTS_QUERY } from "@/sanity/queries";
+import { adaptProduct } from "@/cms/adapters";
+import { fetchCatalog } from "@/lib/catalog-client";
 import { formatPrice, cn } from "@/lib/utils";
 import { EASING } from "@/lib/easing";
 
@@ -26,7 +25,7 @@ const MAX_COMPARE = 3;
  * Mobile: cards stack vertically; desktop: 3-column grid.
  */
 export default function ComparePage() {
-  // Pull the live catalogue from Sanity (same source as shop + search),
+  // Pull the live catalogue from the CMS (same source as shop + search),
   // not the static seed array — otherwise newly published products never
   // show up here. Filtered to coffee categories + products with weights.
   const [products, setProducts] = useState<Product[]>([]);
@@ -35,8 +34,7 @@ export default function ComparePage() {
     if (fetchedRef.current) return;
     fetchedRef.current = true;
     let alive = true;
-    sanityClient
-      .fetch<SanityProduct[]>(PRODUCTS_QUERY)
+    fetchCatalog()
       .then((raw) => {
         // Guard against a state update after unmount (navigating away
         // before the fetch resolves) — avoids the React warning + leak.
