@@ -22,19 +22,45 @@ export const runtime = "nodejs";
  *  up the order, redirect the browser to /order/[number]. WayForPay
  *  sometimes uses POST (form-urlencoded) instead of GET for the
  *  return URL, so we accept both. */
+/** WayForPay may POST the return as urlencoded, multipart or JSON. */
+async function refFromBody(req: NextRequest): Promise<string | null> {
+  const type = req.headers.get("content-type") ?? "";
+  try {
+    if (type.includes("application/json")) {
+      const j = (await req.json()) as { orderReference?: unknown };
+      return typeof j.orderReference === "string" ? j.orderReference : null;
+    }
+    if (type.includes("form")) {
+      const v = (await req.formData()).get("orderReference");
+      return typeof v === "string" ? v : null;
+    }
+    const text = await req.text();
+    try {
+      const j = JSON.parse(text) as { orderReference?: unknown };
+      if (typeof j.orderReference === "string") return j.orderReference;
+    } catch {
+      /* not JSON */
+    }
+    return new URLSearchParams(text).get("orderReference");
+  } catch {
+    return null;
+  }
+}
+
+/** Always 303: WayForPay often POSTs here, and the browser must follow
+ *  with a plain GET. With the default 307 it re-POSTs the form to the
+ *  target page, which Next answers with "Server action not found". */
+function to(path: string): Response {
+  return NextResponse.redirect(new URL(path, SITE_URL), { status: 303 });
+}
+
 async function handleReturn(req: NextRequest): Promise<Response> {
   const url = new URL(req.url);
-  // Redirects are built on the public site URL — behind the hosting
-  // proxy `req.url` carries the internal http://0.0.0.0:3000 origin.
-  const base = SITE_URL;
   let ref = url.searchParams.get("orderReference");
-  if (!ref && req.method === "POST") {
-    const text = await req.text();
-    const params = new URLSearchParams(text);
-    ref = params.get("orderReference");
-  }
+  if (!ref && req.method === "POST") ref = await refFromBody(req);
   if (!ref) {
-    return NextResponse.redirect(new URL("/", base));
+    console.error("wayforpay/return: no orderReference in request");
+    return to("/account/orders");
   }
 
   const supabase = createSupabaseAdminClient();
@@ -49,10 +75,10 @@ async function handleReturn(req: NextRequest): Promise<Response> {
   // where a logged-in customer can still find the order.
   if (payErr) {
     console.error("wayforpay/return payment lookup failed:", payErr);
-    return NextResponse.redirect(new URL("/account/orders", base));
+    return to("/account/orders");
   }
   if (!payment) {
-    return NextResponse.redirect(new URL("/", base));
+    return to("/");
   }
 
   const { data: order, error: orderErr } = await supabase
@@ -62,13 +88,13 @@ async function handleReturn(req: NextRequest): Promise<Response> {
     .maybeSingle();
   if (orderErr) {
     console.error("wayforpay/return order lookup failed:", orderErr);
-    return NextResponse.redirect(new URL("/account/orders", base));
+    return to("/account/orders");
   }
   if (!order) {
-    return NextResponse.redirect(new URL("/", base));
+    return to("/");
   }
 
-  const target = new URL(`/order/${order.number}`, base);
+  const target = new URL(`/order/${order.number}`, SITE_URL);
   target.searchParams.set("token", order.view_token);
   // Force GET on the redirect — even when WayForPay POSTs us with form
   // data, the customer's browser should follow with a plain navigation.

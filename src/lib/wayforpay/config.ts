@@ -29,7 +29,7 @@ export const wayforpayMerchantSecret =
 export const wayforpayMerchantDomain =
   process.env.WAYFORPAY_MERCHANT_DOMAIN_NAME ||
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/^https?:\/\//, "") ||
-  "batch-coffee.vercel.app";
+  "batchcoffeeroastery.com";
 
 /** True when we're running against WayForPay's test merchant (the
  *  defaults above). Useful for showing a "test mode" banner in the UI. */

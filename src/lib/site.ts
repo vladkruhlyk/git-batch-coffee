@@ -9,5 +9,5 @@
  * it falls back to the current deploy URL.
  */
 export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || "https://batch-coffee.vercel.app"
+  process.env.NEXT_PUBLIC_SITE_URL || "https://batchcoffeeroastery.com"
 ).replace(/\/+$/, "");
